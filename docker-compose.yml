@@ -54,6 +54,10 @@ services:
       JARVIS_MODEL: ${JARVIS_MODEL:-}
       JARVIS_EFFORT: ${JARVIS_EFFORT:-}
       JARVIS_VOICE: ${JARVIS_VOICE-Brian}
+      # Outlook calendar mirror (read-only). Blank disables it.
+      OUTLOOK_ICS_URL: ${OUTLOOK_ICS_URL:-}
+      OUTLOOK_CALENDAR: ${OUTLOOK_CALENDAR:-matt}
+      OUTLOOK_SYNC_MINUTES: ${OUTLOOK_SYNC_MINUTES:-15}
     volumes:
       - ./photos:/photos:ro
       # Background photos uploaded from phones via http://<host>/photos

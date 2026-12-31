@@ -572,8 +572,12 @@
               {ev.location ? ' · ' + ev.location : ''} · {ev.calendar_label}
             </div>
           </div>
-          <button class="edit" onclick={() => openEdit(ev)} title="Edit">✎</button>
-          <button class="del" onclick={() => removeEvent(ev)} title="Delete">🗑</button>
+          {#if ev.read_only}
+            <span class="src" title="Synced from Outlook - change it in Outlook">Outlook</span>
+          {:else}
+            <button class="edit" onclick={() => openEdit(ev)} title="Edit">✎</button>
+            <button class="del" onclick={() => removeEvent(ev)} title="Delete">🗑</button>
+          {/if}
         </div>
       {/each}
 
@@ -1041,6 +1045,17 @@
   }
   .edit {
     color: var(--text-muted);
+  }
+  /* Outlook events are read-only here: a badge instead of edit/delete. */
+  .src {
+    font-size: 11px;
+    font-weight: 600;
+    color: #0078d4;
+    border: 1px solid #0078d4;
+    border-radius: 999px;
+    padding: 2px 8px;
+    margin-left: 6px;
+    white-space: nowrap;
   }
 
   /* Who's-it-for colour chips */

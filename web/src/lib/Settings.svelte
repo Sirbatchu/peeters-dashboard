@@ -77,6 +77,35 @@
     { n: 7, label: 'Sunday' }
   ];
 
+  // Outlook calendar mirror (read-only; configured by OUTLOOK_ICS_URL in .env).
+  let outlook = $state(null);
+  let syncing = $state(false);
+
+  $effect(() => {
+    api
+      .get('/outlook/status')
+      .then((o) => (outlook = o))
+      .catch(() => {});
+  });
+
+  async function syncOutlookNow() {
+    syncing = true;
+    try {
+      outlook = await api.post('/outlook/sync', {});
+    } catch (e) {
+      outlook = { ...(outlook || {}), last_error: e.message };
+    }
+    syncing = false;
+  }
+
+  function ago(iso) {
+    if (!iso) return 'never';
+    const mins = Math.round((Date.now() - new Date(iso)) / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return mins + ' min ago';
+    return new Date(iso).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+
   function loadReminders() {
     api
       .get('/reminders')
@@ -272,6 +301,24 @@
         <span>Evening reminder at</span>
         <input type="time" bind:value={remindAt} />
       </label>
+    {/if}
+
+    {#if outlook && outlook.configured}
+      <div class="section">📅 Outlook calendar</div>
+      <p class="note">
+        Your Outlook events show on the calendar read-only, refreshed every
+        {outlook.every_minutes} minutes. Change them in Outlook.
+      </p>
+      <div class="rem">
+        <span class="rem-body">
+          <span class="rem-label">Last synced {ago(outlook.last_sync)}</span>
+          <span class="rem-meta">{outlook.count} events{outlook.last_error ? '' : ' · OK'}</span>
+        </span>
+        <button class="test" onclick={syncOutlookNow} disabled={syncing}>
+          {syncing ? 'Syncing…' : '↻ Sync now'}
+        </button>
+      </div>
+      {#if outlook.last_error}<div class="error">{outlook.last_error}</div>{/if}
     {/if}
 
     <div class="section">🔊 Sounds</div>

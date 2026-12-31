@@ -111,6 +111,33 @@ in the `calendars` table (`sort_order` sets the chip order) — no code change n
 Tap the **pencil** next to an event in the day view to edit it. Editing one
 occurrence of a repeating event changes the whole series.
 
+## Outlook calendar (read-only)
+
+Matt's Outlook calendar shows on the dashboard in his purple, alongside the family
+events. It's a one-way mirror: add, move or delete those events in Outlook, not here.
+They carry an **Outlook** badge in the day view instead of edit/delete buttons.
+Alexa's briefing, the Next-up strip and Jarvis see them too.
+
+Setup, once:
+
+1. Outlook on the web → ⚙️ Settings → Calendar → **Shared calendars** → *Publish a
+   calendar* → pick **Calendar**, **Can view all details** → **Publish**.
+2. Copy the **ICS** link (not the HTML one) into `.env` on the Mini as
+   `OUTLOOK_ICS_URL=...`, then `docker compose -p peeters up -d api`.
+3. ⚙️ **Settings → Outlook calendar** shows when it last synced and has **↻ Sync now**.
+
+- The API fetches the feed every `OUTLOOK_SYNC_MINUTES` (default 15). Microsoft also
+  caches the published feed, so a change in Outlook can take a while longer to show up.
+- `OUTLOOK_CALENDAR` (default `matt`) sets whose colour and name the events get.
+- Events marked **Private** in Outlook show only as *Busy*. Cancelled events are left out.
+- If a fetch fails, the last good copy stays up and Settings shows the error.
+- The link works like a password: anyone with it can read the calendar. To revoke it,
+  unpublish in Outlook and publish again for a new link.
+- Microsoft 365 work accounts: publishing needs the tenant's sharing policy to allow
+  anonymous calendar sharing (Exchange admin centre → Organization → Sharing).
+- Outlook events are not in `/api/calendar.ics`, so phones subscribed to that feed don't
+  get them twice.
+
 ## Reminders
 
 Recurring reminders — bins, PE kit, swimming bag — live under ⚙️ **Settings → Reminders**
