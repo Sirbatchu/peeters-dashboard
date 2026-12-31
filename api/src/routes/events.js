@@ -1,6 +1,9 @@
 import nodemailer from 'nodemailer';
 import { q } from '../db.js';
 import { buildInvite, buildFeed } from '../ics.js';
+import {
+  ensureOutlookSchema, syncOutlook, outlookStatus, outlookBetween, outlookUrl
+} from '../outlook.js';
 
 const smtpConfigured = () => Boolean(process.env.SMTP_HOST && process.env.INVITE_FROM);
 
@@ -64,12 +67,39 @@ export async function eventsBetween(start, end) {
       ORDER BY e.starts_at`,
     [start, end]
   );
+  // Outlook occurrences ride along read-only. A database hiccup there must
+  // never take the family calendar down with it.
+  const outlook = await outlookBetween(start, end).catch(() => []);
   return rows
     .flatMap((ev) => expand(ev, start, end))
+    .concat(outlook)
     .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
 }
 
+const isOutlookId = (id) => String(id).startsWith('outlook:');
+
 export default async function routes(app) {
+  await ensureOutlookSchema();
+  if (outlookUrl()) {
+    syncOutlook(app.log); // first sync at start-up, in the background
+    const mins = outlookStatus().every_minutes;
+    const timer = setInterval(() => syncOutlook(app.log), mins * 60 * 1000);
+    app.addHook('onClose', async () => clearInterval(timer));
+  }
+
+  app.get('/outlook/status', async () => outlookStatus());
+  app.post('/outlook/sync', async (req, reply) => {
+    if (!outlookUrl()) return reply.status(503).send({ error: 'OUTLOOK_ICS_URL is not set' });
+    return syncOutlook(app.log);
+  });
+
+  // Outlook events are a mirror: change them in Outlook.
+  app.addHook('preHandler', async (req, reply) => {
+    if (['PATCH', 'DELETE', 'POST'].includes(req.method) && req.params?.id && isOutlookId(req.params.id)) {
+      return reply.status(409).send({ error: 'This event comes from Outlook - change it in Outlook' });
+    }
+  });
+
   app.get('/calendars', async () => {
     const { rows } = await q('SELECT slug, label, colour FROM calendars ORDER BY sort_order, label');
     return rows;

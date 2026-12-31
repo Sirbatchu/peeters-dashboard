@@ -13,6 +13,14 @@ Wall dashboard for the kitchen iPad, served from the Mac Mini at `192.168.10.6`.
 The iPad runs it fullscreen via Safari → Share → **Add to Home Screen**. It must be
 Safari; Chrome on iOS cannot install home-screen apps.
 
+The Mini's address is **`DASHBOARD_HOST`** in `.env` (default `192.168.10.6`; the
+addresses on this page assume that). Caddy's HTTPS certificate, the Alexa Hue bridge proxy
+and the calendar-feed links all follow it. If the Mini's IP changes, set it there, redeploy
+(or `docker compose -p peeters up -d`), and re-run `homeassistant/apply.sh` so the Echos
+find the bridge at the new address. Use an IP rather than a hostname — Echo devices need
+an IP for the Hue bridge. The tablet keeps trusting the dashboard: Caddy issues a fresh
+certificate for the new address from the same local CA.
+
 ## The Android tablet (TCL 10")
 
 Chrome only offers **Install** (a real fullscreen app) on HTTPS — on plain
@@ -103,6 +111,33 @@ in the `calendars` table (`sort_order` sets the chip order) — no code change n
 Tap the **pencil** next to an event in the day view to edit it. Editing one
 occurrence of a repeating event changes the whole series.
 
+## Outlook calendar (read-only)
+
+Matt's Outlook calendar shows on the dashboard in his purple, alongside the family
+events. It's a one-way mirror: add, move or delete those events in Outlook, not here.
+They carry an **Outlook** badge in the day view instead of edit/delete buttons.
+Alexa's briefing, the Next-up strip and Jarvis see them too.
+
+Setup, once:
+
+1. Outlook on the web → ⚙️ Settings → Calendar → **Shared calendars** → *Publish a
+   calendar* → pick **Calendar**, **Can view all details** → **Publish**.
+2. Copy the **ICS** link (not the HTML one) into `.env` on the Mini as
+   `OUTLOOK_ICS_URL=...`, then `docker compose -p peeters up -d api`.
+3. ⚙️ **Settings → Outlook calendar** shows when it last synced and has **↻ Sync now**.
+
+- The API fetches the feed every `OUTLOOK_SYNC_MINUTES` (default 15). Microsoft also
+  caches the published feed, so a change in Outlook can take a while longer to show up.
+- `OUTLOOK_CALENDAR` (default `matt`) sets whose colour and name the events get.
+- Events marked **Private** in Outlook show only as *Busy*. Cancelled events are left out.
+- If a fetch fails, the last good copy stays up and Settings shows the error.
+- The link works like a password: anyone with it can read the calendar. To revoke it,
+  unpublish in Outlook and publish again for a new link.
+- Microsoft 365 work accounts: publishing needs the tenant's sharing policy to allow
+  anonymous calendar sharing (Exchange admin centre → Organization → Sharing).
+- Outlook events are not in `/api/calendar.ics`, so phones subscribed to that feed don't
+  get them twice.
+
 ## Reminders
 
 Recurring reminders — bins, PE kit, swimming bag — live under ⚙️ **Settings → Reminders**
@@ -148,8 +183,11 @@ curl -X PUT http://192.168.10.6/api/settings \
 | `background_mode` | `sky` | `sky`, `photo` or `slideshow` (set from `/photos`) |
 | `background_photo` / `background_mins` | — / 15 | Chosen photo; slideshow interval |
 
-There is no parent PIN: claiming a reward and awarding bonus stars are open to
-anyone at the screen. (A `PARENT_PIN` line left in an old `.env` is ignored.)
+**Claiming a prize needs the parent PIN**, set as `PARENT_PIN` in `.env` on the Mini (it is
+never in the repo, which is public). With no PIN set, claiming is locked; five wrong
+tries lock it for a minute. **↩ Claims** on the *Saving up for* card lists recent claims
+with a **Refund** button (also PIN-protected) that gives the stars back. Awarding bonus
+stars stays open to anyone at the screen.
 
 ### Morning and evening jobs
 
